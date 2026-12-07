@@ -36,6 +36,10 @@ resource "aws_codebuild_project" "validation" {
       name  = "DECLARATIVE_POLICY_TYPES"
       value = jsonencode(var.declarative_policy_types)
     }
+    environment_variable {
+      name  = "REPORT_TOPIC_ARN"
+      value = aws_sns_topic.approval_notification.arn
+    }
   }
 
 

@@ -186,6 +186,14 @@ resource "aws_iam_role_policy" "codebuild_policy_plan" {
           "Organizations:DescribeOrganizationalUnit"
         ]
         Resource = local.org_ou_arns
+      },
+      {
+        # Detailed Bedrock report published by prompt.py (the Approval action publishes its own notification)
+        Effect = "Allow"
+        Action = [
+          "sns:Publish"
+        ]
+        Resource = aws_sns_topic.approval_notification.arn
       }
     ], local.bedrock_statements, local.declarative_plan_statements)
   })

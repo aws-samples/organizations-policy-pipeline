@@ -51,6 +51,17 @@ resource "aws_sns_topic_policy" "pipeline" {
           "SNS:Publish"
         ],
         "Resource" : "${aws_sns_topic.approval_notification.arn}"
+      },
+      {
+        "Sid" : "codebuild-plan",
+        "Effect" : "Allow",
+        "Principal" : {
+          "AWS" : "${aws_iam_role.codebuild_role_plan.arn}"
+        },
+        "Action" : [
+          "SNS:Publish"
+        ],
+        "Resource" : "${aws_sns_topic.approval_notification.arn}"
       }
     ]
   })

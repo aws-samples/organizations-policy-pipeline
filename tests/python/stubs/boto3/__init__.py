@@ -18,6 +18,7 @@ any of these keys (every key is optional):
                     (a string "__raise__<Code>" makes the call raise a ClientError with that code)
   findings          list of Access Analyzer findings returned by validate_policy
   bedrock_response_file   text file streamed back by bedrock-runtime converse_stream
+  prompt_capture_file     file to which converse_stream writes the text of the request messages
   sns_capture_file        file to which sns publish appends every call as a JSON line
 
 When AWS_STUB_CALL_LOG names a file, every API call is appended to it as a JSON line, so
@@ -294,6 +295,12 @@ class _BedrockRuntime(_BaseClient):
 
     def converse_stream(self, **kwargs):
         _record(self.service_name, "ConverseStream", kwargs)
+        capture_path = self._scenario.get("prompt_capture_file")
+        if capture_path:
+            with open(capture_path, "w", encoding="utf-8") as handle:
+                for message in kwargs.get("messages", []):
+                    for block in message.get("content", []):
+                        handle.write(block.get("text", ""))
         path = self._scenario.get("bedrock_response_file")
         if not path:
             raise ValueError("boto3 stub: the scenario has no bedrock_response_file")
