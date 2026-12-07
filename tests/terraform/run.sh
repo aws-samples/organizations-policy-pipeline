@@ -88,23 +88,13 @@ make_copy() {
   (cd "$REPO_ROOT" && git ls-files -co --exclude-standard | rsync -a --files-from=- ./ "$dest/")
 }
 
-# Write the processor outputs that source/terraform reads. FEAT-002 provides a generator that runs
-# the processors with the stub; until then the golden files stand in for scps.json and rcps.json.
+# Write the processor outputs that source/terraform reads (scps.json, rcps.json, declarative.json),
+# produced from sample-repository by the processors with the boto3 stub.
 prepare_source_inputs() {
   local module_dir=$1
   local generator="$REPO_ROOT/tests/python/generate_sample_terraform_inputs.sh"
-  if [ -x "$generator" ] || [ -f "$generator" ]; then
-    echo "== Generating processor outputs with $generator"
-    bash "$generator" "$module_dir"
-  fi
-  for name in scps rcps; do
-    if [ ! -f "$module_dir/$name.json" ]; then
-      cp "$REPO_ROOT/tests/python/golden/expected/$name.json" "$module_dir/$name.json"
-    fi
-  done
-  if [ ! -f "$module_dir/declarative.json" ]; then
-    echo '{}' > "$module_dir/declarative.json"
-  fi
+  echo "== Generating processor outputs with $generator"
+  bash "$generator" "$module_dir"
 }
 
 count_tests() {

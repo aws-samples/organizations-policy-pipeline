@@ -32,6 +32,10 @@ resource "aws_codebuild_project" "validation" {
       name  = "SUMMARY_LANGUAGE"
       value = local.bedrock_summary_languages[var.bedrock_summary_language]
     }
+    environment_variable {
+      name  = "DECLARATIVE_POLICY_TYPES"
+      value = jsonencode(var.declarative_policy_types)
+    }
   }
 
 
@@ -83,6 +87,7 @@ resource "aws_codebuild_project" "validation" {
             "cd terraform/",
             "python3 ../policy-processor/main.py --type scp",
             "python3 ../policy-processor/main.py --type rcp",
+            "python3 ../policy-processor/declarative.py",
             "terraform init -backend-config='bucket=${aws_s3_bucket.tfstate.id}' -backend-config='key=${var.project_name}.tfstate' -backend-config='region=${data.aws_region.current.region}'",
             "terraform plan | tee tf.log",
             "python3 ../bedrock-prompt/prompt.py",
@@ -94,6 +99,7 @@ resource "aws_codebuild_project" "validation" {
             "cd terraform/",
             "python3 ../policy-processor/main.py --type scp",
             "python3 ../policy-processor/main.py --type rcp",
+            "python3 ../policy-processor/declarative.py",
             "terraform init -backend-config='bucket=${aws_s3_bucket.tfstate.id}' -backend-config='key=${var.project_name}.tfstate' -backend-config='region=${data.aws_region.current.region}'",
             "terraform plan | tee tf.log",
             "SUMMARY=$(echo 'You have new AWS Organizations policy changes to approve. See Validation-Plan logs for more details.')",

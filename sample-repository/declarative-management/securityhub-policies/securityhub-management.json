@@ -1,0 +1,11 @@
+[
+    {
+        "SID": "securityhub-all-regions",
+        "Target": {
+            "Type": "Root",
+            "ID": "Root:r-1xxx"
+        },
+        "Policy": "securityhub-all-regions",
+        "Comments": "AWS Security Hub in all current and future Regions for all accounts"
+    }
+]

@@ -1,0 +1,50 @@
+{
+    "inspector": {
+        "enablement": {
+            "ec2_scanning": {
+                "enable_in_regions": {
+                    "@@assign": [
+                        "us-east-1",
+                        "us-west-2"
+                    ]
+                },
+                "disable_in_regions": {
+                    "@@assign": []
+                }
+            },
+            "ecr_scanning": {
+                "enable_in_regions": {
+                    "@@assign": [
+                        "us-east-1",
+                        "us-west-2"
+                    ]
+                },
+                "disable_in_regions": {
+                    "@@assign": []
+                }
+            },
+            "lambda_standard_scanning": {
+                "enable_in_regions": {
+                    "@@assign": [
+                        "us-east-1",
+                        "us-west-2"
+                    ]
+                },
+                "disable_in_regions": {
+                    "@@assign": []
+                },
+                "lambda_code_scanning": {
+                    "enable_in_regions": {
+                        "@@assign": [
+                            "us-east-1",
+                            "us-west-2"
+                        ]
+                    },
+                    "disable_in_regions": {
+                        "@@assign": []
+                    }
+                }
+            }
+        }
+    }
+}

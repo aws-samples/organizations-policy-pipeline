@@ -1,0 +1,11 @@
+[
+    {
+        "SID": "inspector-baseline",
+        "Target": {
+            "Type": "Root",
+            "ID": "Root:r-1xxx"
+        },
+        "Policy": "inspector-ec2-ecr-lambda",
+        "Comments": "Amazon Inspector EC2, ECR and Lambda scanning in us-east-1 and us-west-2 for all accounts"
+    }
+]

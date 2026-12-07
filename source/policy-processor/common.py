@@ -129,7 +129,7 @@ class OrganizationClient:
     def __init__(self, logger):
         self._logger = logger
         self._client = None
-        self._root_ids = None
+        self._roots = None
         self._account_tags = None
 
     @property
@@ -163,13 +163,33 @@ class OrganizationClient:
             raise
         self._logger.info(f"Organizational unit {ou_id} exists")
 
+    def roots(self):
+        """
+        Roots of the organization, read once with ListRoots
+        """
+        if self._roots is None:
+            self._roots = self.client.list_roots()["Roots"]
+        return self._roots
+
     def root_ids(self):
         """
-        IDs of the organization roots, read once with ListRoots
+        IDs of the organization roots
         """
-        if self._root_ids is None:
-            self._root_ids = [root["Id"] for root in self.client.list_roots()["Roots"]]
-        return self._root_ids
+        return [root["Id"] for root in self.roots()]
+
+    def root_policy_types(self):
+        """
+        Policy types of the first root as {Type: Status}, with Status in
+        ENABLED | PENDING_ENABLE | PENDING_DISABLE; a type that was never enabled is absent.
+        https://docs.aws.amazon.com/organizations/latest/APIReference/API_ListRoots.html
+        """
+        roots = self.roots()
+        if not roots:
+            fail(self._logger, "ListRoots returned no root for this organization")
+        return {
+            policy_type["Type"]: policy_type["Status"]
+            for policy_type in roots[0].get("PolicyTypes", [])
+        }
 
     def assert_root_exists(self, root_id):
         if root_id not in self.root_ids():
@@ -209,6 +229,79 @@ class OrganizationClient:
             self._logger.info(f"Tags collected for {len(tags_by_account)} accounts")
             self._account_tags = tags_by_account
         return self._account_tags
+
+
+class OrganizationTree:
+    """
+    Roots, OUs and accounts of the organization, read lazily on first use with ListRoots,
+    ListOrganizationalUnitsForParent and ListAccountsForParent (paginated) and cached for the
+    rest of the run. Used by the declarative processor to find the accounts under a target and
+    the chain root -> OUs -> account along which policies are inherited.
+    IAM resource types of these calls:
+    https://docs.aws.amazon.com/service-authorization/latest/reference/list_organizations.html
+    """
+
+    def __init__(self, org, logger):
+        self._org = org
+        self._logger = logger
+        self._children = None
+        self._parent = None
+
+    def _walk(self):
+        if self._children is not None:
+            return
+        self._logger.info("Reading the organization tree (OUs and accounts under every root)")
+        client = self._org.client
+        children = {}
+        parent = {}
+        pending = list(self._org.root_ids())
+        while pending:
+            node_id = pending.pop(0)
+            ou_ids = []
+            paginator = client.get_paginator("list_organizational_units_for_parent")
+            for page in paginator.paginate(ParentId=node_id):
+                ou_ids.extend(ou["Id"] for ou in page["OrganizationalUnits"])
+            account_ids = []
+            paginator = client.get_paginator("list_accounts_for_parent")
+            for page in paginator.paginate(ParentId=node_id):
+                account_ids.extend(account["Id"] for account in page["Accounts"])
+            children[node_id] = {"ous": ou_ids, "accounts": account_ids}
+            for child_id in ou_ids + account_ids:
+                parent[child_id] = node_id
+            pending.extend(ou_ids)
+        self._children = children
+        self._parent = parent
+        self._logger.info(
+            f"Organization tree read: {len(children)} roots and OUs, "
+            f"{sum(len(node['accounts']) for node in children.values())} accounts"
+        )
+
+    def accounts_under(self, node_id):
+        """
+        IDs of every account below a root or OU (recursively), in tree order
+        """
+        self._walk()
+        if node_id not in self._children:
+            fail(self._logger, f"{node_id} is not a root or OU of this organization")
+        accounts = []
+        pending = [node_id]
+        while pending:
+            current = pending.pop(0)
+            accounts.extend(self._children[current]["accounts"])
+            pending.extend(self._children[current]["ous"])
+        return accounts
+
+    def chain(self, account_id):
+        """
+        [root_id, ou_id, ..., account_id] from the root down to the account
+        """
+        self._walk()
+        if account_id not in self._parent:
+            fail(self._logger, f"Account {account_id} was not found under any root of this organization")
+        chain = [account_id]
+        while chain[0] in self._parent:
+            chain.insert(0, self._parent[chain[0]])
+        return chain
 
 
 def resolve_targets(statement, environments, org, logger):

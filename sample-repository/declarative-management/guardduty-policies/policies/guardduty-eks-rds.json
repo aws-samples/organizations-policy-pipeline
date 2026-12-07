@@ -1,0 +1,45 @@
+{
+    "guardduty": {
+        "enablement": {
+            "default": {
+                "foundational": {
+                    "status": {
+                        "@@assign": "enabled"
+                    }
+                },
+                "eks_audit_logs": {
+                    "status": {
+                        "@@assign": "enabled"
+                    }
+                },
+                "rds_login_events": {
+                    "status": {
+                        "@@assign": "enabled"
+                    }
+                }
+            },
+            "us-east-1": {
+                "foundational": {
+                    "status": {
+                        "@@assign": "enabled"
+                    }
+                },
+                "eks_audit_logs": {
+                    "status": {
+                        "@@assign": "enabled"
+                    }
+                },
+                "rds_login_events": {
+                    "status": {
+                        "@@assign": "enabled"
+                    }
+                },
+                "ebs_malware_protection": {
+                    "status": {
+                        "@@assign": "enabled"
+                    }
+                }
+            }
+        }
+    }
+}

@@ -187,7 +187,7 @@ resource "aws_iam_role_policy" "codebuild_policy_plan" {
         ]
         Resource = local.org_ou_arns
       }
-    ], local.bedrock_statements)
+    ], local.bedrock_statements, local.declarative_plan_statements)
   })
 }
 

@@ -1,0 +1,26 @@
+{
+    "securityhub_cspm": {
+        "cspm_enablement": {
+            "enable_in_regions": {
+                "@@append": []
+            },
+            "disable_in_regions": {
+                "@@append": []
+            }
+        },
+        "cspm_standards_controls": {
+            "default": {
+                "enabled_standards": {
+                    "@@append": [
+                        "pci-dss/v/4.0.1"
+                    ]
+                },
+                "controls_configuration": {
+                    "default_control_association_status": {
+                        "@@assign": "ENABLED"
+                    }
+                }
+            }
+        }
+    }
+}

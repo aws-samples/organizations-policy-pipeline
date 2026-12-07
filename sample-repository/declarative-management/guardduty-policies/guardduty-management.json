@@ -1,0 +1,29 @@
+[
+    {
+        "SID": "guardduty-baseline",
+        "Target": {
+            "Type": "Root",
+            "ID": "Root:r-1xxx"
+        },
+        "Policy": "guardduty-basic-plan",
+        "Comments": "Foundational threat detection and S3 protection in every Region for all accounts"
+    },
+    {
+        "SID": "guardduty-eks",
+        "Target": {
+            "Type": "Environment",
+            "ID": "dev"
+        },
+        "Policy": "guardduty-eks",
+        "Comments": "EKS audit log monitoring for the dev environment"
+    },
+    {
+        "SID": "guardduty-eks-rds",
+        "Target": {
+            "Type": "OU",
+            "ID": "Workload:ou-1xxx-xxrryyzz"
+        },
+        "Policy": "guardduty-eks-rds",
+        "Comments": "EKS and RDS protection for the Workload OU, plus EBS malware protection in us-east-1"
+    }
+]

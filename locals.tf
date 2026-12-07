@@ -15,14 +15,56 @@ locals {
   # deployed in a delegated administrator account.
   org_arn_prefix = "arn:aws:organizations::${data.aws_organizations_organization.org.master_account_id}"
   org_id         = data.aws_organizations_organization.org.id
-  org_policy_arns = [
-    "${local.org_arn_prefix}:policy/${local.org_id}/service_control_policy/*",
-    "${local.org_arn_prefix}:policy/${local.org_id}/resource_control_policy/*"
-  ]
+
+  # Declarative policy types managed by the pipeline: service key (manifest folder prefix) => Type
+  # value of CreatePolicy / aws_organizations_policy. Each key is a valid value of
+  # var.declarative_policy_types. https://docs.aws.amazon.com/organizations/latest/APIReference/API_CreatePolicy.html
+  declarative_policy_types = {
+    bedrock            = "BEDROCK_POLICY"
+    ec2                = "DECLARATIVE_POLICY_EC2"
+    guardduty          = "GUARDDUTY_POLICY"
+    inspector          = "INSPECTOR_POLICY"
+    s3                 = "S3_POLICY"
+    securityhub        = "SECURITYHUB_POLICY"
+    "securityhub-cspm" = "SECURITYHUB_CSPM_POLICY"
+  }
+
+  # Policy ARNs: the type segment is the lower-cased policy type (pattern [0-9a-z_]+), as in the
+  # existing service_control_policy and resource_control_policy entries.
+  # https://docs.aws.amazon.com/organizations/latest/APIReference/API_PolicySummary.html
+  org_policy_arns = concat(
+    [
+      "${local.org_arn_prefix}:policy/${local.org_id}/service_control_policy/*",
+      "${local.org_arn_prefix}:policy/${local.org_id}/resource_control_policy/*"
+    ],
+    [for s in var.declarative_policy_types : "${local.org_arn_prefix}:policy/${local.org_id}/${lower(local.declarative_policy_types[s])}/*"]
+  )
   org_account_arns = ["${local.org_arn_prefix}:account/${local.org_id}/*"]
   org_root_arns    = ["${local.org_arn_prefix}:root/${local.org_id}/*"]
   org_ou_arns      = ["${local.org_arn_prefix}:ou/${local.org_id}/*"]
   org_target_arns  = concat(local.org_root_arns, local.org_ou_arns, local.org_account_arns)
+
+  # Effective policy preview of the declarative processor (Validation-Plan stage): it reads the
+  # organization tree (ListOrganizationalUnitsForParent and ListAccountsForParent on roots and OUs)
+  # and the current effective policy of every affected account (DescribeEffectivePolicy on accounts).
+  # Granted only when at least one declarative policy type is enabled.
+  # https://docs.aws.amazon.com/organizations/latest/APIReference/API_DescribeEffectivePolicy.html
+  # https://docs.aws.amazon.com/service-authorization/latest/reference/list_organizations.html
+  declarative_plan_statements = length(var.declarative_policy_types) > 0 ? [
+    {
+      Effect   = "Allow"
+      Action   = ["Organizations:DescribeEffectivePolicy"]
+      Resource = local.org_account_arns
+    },
+    {
+      Effect = "Allow"
+      Action = [
+        "Organizations:ListAccountsForParent",
+        "Organizations:ListOrganizationalUnitsForParent"
+      ]
+      Resource = concat(local.org_root_arns, local.org_ou_arns)
+    }
+  ] : []
 
   # CloudWatch Logs groups configured in the CodeBuild projects (logs_config)
   logs_arn_prefix = "arn:aws:logs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:log-group"

@@ -1,0 +1,29 @@
+[
+    {
+        "SID": "ec2-imdsv2",
+        "Target": {
+            "Type": "Root",
+            "ID": "Root:r-1xxx"
+        },
+        "Policy": "ec2-imdsv2-required",
+        "Comments": "Require IMDSv2 on new instances in every account"
+    },
+    {
+        "SID": "ec2-no-public-sharing",
+        "Target": {
+            "Type": "Environment",
+            "ID": "core"
+        },
+        "Policy": "ec2-block-public-sharing",
+        "Comments": "Block public AMIs and snapshots and the serial console in the core environment"
+    },
+    {
+        "SID": "ec2-vpc-bpa",
+        "Target": {
+            "Type": "Account",
+            "ID": "app-dev:012345678901"
+        },
+        "Policy": "ec2-vpc-bpa-block-ingress",
+        "Comments": "Block inbound internet traffic through internet gateways in the app-dev account"
+    }
+]

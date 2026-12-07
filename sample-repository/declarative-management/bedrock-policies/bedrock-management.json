@@ -1,0 +1,11 @@
+[
+    {
+        "SID": "bedrock-guardrail",
+        "Target": {
+            "Type": "OU",
+            "ID": "Workload:ou-1xxx-xxrryyzz"
+        },
+        "Policy": "bedrock-guardrail-us-east-1",
+        "Comments": "Enforce the organization guardrail on Bedrock model inference in us-east-1 for the Workload OU"
+    }
+]

@@ -1,0 +1,31 @@
+{
+    "securityhub_cspm": {
+        "cspm_enablement": {
+            "enable_in_regions": {
+                "@@assign": [
+                    "ALL_SUPPORTED"
+                ]
+            },
+            "disable_in_regions": {
+                "@@assign": []
+            }
+        },
+        "cspm_standards_controls": {
+            "default": {
+                "enabled_standards": {
+                    "@@assign": [
+                        "aws-foundational-security-best-practices/v/1.0.0"
+                    ],
+                    "@@operators_allowed_for_child_policies": [
+                        "@@append"
+                    ]
+                },
+                "controls_configuration": {
+                    "default_control_association_status": {
+                        "@@assign": "ENABLED"
+                    }
+                }
+            }
+        }
+    }
+}

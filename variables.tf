@@ -61,6 +61,16 @@ variable "bedrock_summary_language" {
   }
 }
 
+variable "declarative_policy_types" {
+  description = "Declarative policy types managed by the pipeline, as service keys: bedrock (BEDROCK_POLICY), ec2 (DECLARATIVE_POLICY_EC2), guardduty (GUARDDUTY_POLICY), inspector (INSPECTOR_POLICY), s3 (S3_POLICY), securityhub (SECURITYHUB_POLICY) and securityhub-cspm (SECURITYHUB_CSPM_POLICY). Each type must be enabled on the organization root beforehand (aws organizations enable-policy-type); the Validation-Plan stage fails otherwise. securityhub-cspm needs a Terraform AWS provider release vendoring aws-sdk-go-v2/service/organizations >= v1.63.0 (v6.75.0 pins v1.62.2)."
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for t in var.declarative_policy_types : contains(keys(local.declarative_policy_types), t)])
+    error_message = "Valid values are ${join(", ", keys(local.declarative_policy_types))}."
+  }
+}
+
 variable "security_gate" {
   description = "SCPs and RCP policies are analyzed by IAM Access Analyzer. Define which type of findings break the pipeline. Recommended at least ERROR and SECURITY_WARNING"
   validation {

@@ -1,0 +1,20 @@
+[
+    {
+        "SID": "cspm-fsbp",
+        "Target": {
+            "Type": "Root",
+            "ID": "Root:r-1xxx"
+        },
+        "Policy": "securityhub-cspm-fsbp",
+        "Comments": "Security Hub CSPM with the AWS Foundational Security Best Practices standard in all Regions"
+    },
+    {
+        "SID": "cspm-pci",
+        "Target": {
+            "Type": "OU",
+            "ID": "Financial-Hom:ou-0xxx-1x2xxx3x"
+        },
+        "Policy": "securityhub-cspm-pci-append",
+        "Comments": "Add the PCI DSS v4.0.1 standard for the financial OU"
+    }
+]

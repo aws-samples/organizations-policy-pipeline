@@ -1,0 +1,23 @@
+{
+    "guardduty": {
+        "enablement": {
+            "default": {
+                "foundational": {
+                    "status": {
+                        "@@assign": "enabled"
+                    }
+                },
+                "s3_data_events": {
+                    "status": {
+                        "@@assign": "enabled"
+                    }
+                },
+                "eks_audit_logs": {
+                    "status": {
+                        "@@assign": "enabled"
+                    }
+                }
+            }
+        }
+    }
+}

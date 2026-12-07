@@ -5,7 +5,7 @@
     "222222222222": {"type": "workload"},
     "333333333333": {"type": "core"}
   },
-  "extra_accounts": ["012345678901"],
+  "extra_accounts": ["012345678901", "444444444444"],
   "ous": [
     "ou-0xxx-1x2xxx3x",
     "ou-1xxx-jxxx2rxx",
@@ -23,11 +23,68 @@
       "Name": "Root",
       "PolicyTypes": [
         {"Type": "SERVICE_CONTROL_POLICY", "Status": "ENABLED"},
-        {"Type": "RESOURCE_CONTROL_POLICY", "Status": "ENABLED"}
+        {"Type": "RESOURCE_CONTROL_POLICY", "Status": "ENABLED"},
+        {"Type": "BEDROCK_POLICY", "Status": "ENABLED"},
+        {"Type": "DECLARATIVE_POLICY_EC2", "Status": "ENABLED"},
+        {"Type": "GUARDDUTY_POLICY", "Status": "ENABLED"},
+        {"Type": "INSPECTOR_POLICY", "Status": "ENABLED"},
+        {"Type": "S3_POLICY", "Status": "ENABLED"},
+        {"Type": "SECURITYHUB_POLICY", "Status": "ENABLED"},
+        {"Type": "SECURITYHUB_CSPM_POLICY", "Status": "ENABLED"}
       ]
     }
   ],
-  "tree": {},
-  "effective": {},
+  "tree": {
+    "r-1xxx": {
+      "ous": [
+        "ou-0xxx-1x2xxx3x",
+        "ou-1xxx-jxxx2rxx",
+        "ou-1xxx-nxr2xxx0",
+        "ou-1xxx-2ooox34y",
+        "ou-1xxx-2x34nxxx",
+        "ou-1xxx-zx2x3x4y",
+        "ou-1xxx-x2x3rxxx",
+        "ou-1xxx-xxrryyzz"
+      ],
+      "accounts": []
+    },
+    "ou-0xxx-1x2xxx3x": {"ous": [], "accounts": ["444444444444"]},
+    "ou-1xxx-jxxx2rxx": {"ous": [], "accounts": ["012345678901"]},
+    "ou-1xxx-zx2x3x4y": {"ous": [], "accounts": ["111111111111"]},
+    "ou-1xxx-xxrryyzz": {"ous": [], "accounts": ["222222222222"]},
+    "ou-1xxx-x2x3rxxx": {"ous": [], "accounts": ["333333333333"]}
+  },
+  "effective": {
+    "GUARDDUTY_POLICY": {
+      "222222222222": {
+        "guardduty": {
+          "enablement": {
+            "default": {
+              "foundational": {"status": "enabled"}
+            }
+          }
+        }
+      }
+    },
+    "S3_POLICY": {
+      "111111111111": {
+        "s3_attributes": {
+          "public_access_block_configuration": "all"
+        }
+      },
+      "333333333333": {
+        "s3_attributes": {
+          "public_access_block_configuration": "all"
+        }
+      }
+    },
+    "DECLARATIVE_POLICY_EC2": {
+      "012345678901": {
+        "ec2_attributes": {
+          "serial_console_access": {"status": "disabled"}
+        }
+      }
+    }
+  },
   "findings": []
 }

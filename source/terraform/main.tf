@@ -78,6 +78,35 @@ locals {
     for policy in local.rcps_raw :
     "${policy.sid}-${policy.target_id}" => policy
   }
+
+  # Declarative policies: declarative.json maps each enabled service (bedrock, ec2, guardduty,
+  # inspector, s3, securityhub, securityhub-cspm) to a list of {sid, target_id, comments, policy,
+  # policy_type} entries, one per attachment. Policies are keyed "<service>-<sid>" and
+  # attachments "<service>-<sid>-<target_id>".
+  declarative_raw = jsondecode(file("${path.module}/declarative.json"))
+
+  declarative_policies = merge([
+    for service, items in local.declarative_raw : {
+      for sid, group in { for item in items : item.sid => item... } :
+      "${service}-${sid}" => {
+        service     = service
+        sid         = sid
+        comments    = group[0].comments
+        policy      = jsonencode(group[0].policy)
+        policy_type = group[0].policy_type
+      }
+    }
+  ]...)
+
+  declarative_attachments = merge([
+    for service, items in local.declarative_raw : {
+      for item in items :
+      "${service}-${item.sid}-${item.target_id}" => {
+        policy_key = "${service}-${item.sid}"
+        target_id  = item.target_id
+      }
+    }
+  ]...)
 }
 
 
@@ -123,5 +152,30 @@ resource "aws_organizations_policy_attachment" "rcp_attachment" {
   for_each = local.rcps_attachments
 
   policy_id = aws_organizations_policy.rcp_policy[each.value.sid].id
+  target_id = each.value.target_id
+}
+
+
+## +-------
+## | DECLARATIVE POLICIES
+## +---------------------------------
+
+# Create the declarative policies (Bedrock, EC2, GuardDuty, Inspector, S3, Security Hub and
+# Security Hub CSPM) in AWS Organizations. The type comes from the processor output:
+# https://docs.aws.amazon.com/organizations/latest/APIReference/API_CreatePolicy.html
+resource "aws_organizations_policy" "declarative" {
+  for_each = local.declarative_policies
+
+  name        = "${each.value.service}-mgmt-${each.value.sid}"
+  description = "${each.value.service} policy for ${each.value.comments}"
+  content     = each.value.policy
+  type        = each.value.policy_type
+}
+
+# Create the attachments between declarative policies and their targets (root, OU or account)
+resource "aws_organizations_policy_attachment" "declarative" {
+  for_each = local.declarative_attachments
+
+  policy_id = aws_organizations_policy.declarative[each.value.policy_key].id
   target_id = each.value.target_id
 }

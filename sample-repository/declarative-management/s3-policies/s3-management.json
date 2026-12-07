@@ -1,0 +1,11 @@
+[
+    {
+        "SID": "s3-block-public-access",
+        "Target": {
+            "Type": "Root",
+            "ID": "Root:r-1xxx"
+        },
+        "Policy": "s3-bpa",
+        "Comments": "Enable the four S3 Block Public Access settings for every account"
+    }
+]

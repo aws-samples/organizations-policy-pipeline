@@ -15,6 +15,7 @@ any of these keys (every key is optional):
   roots             list of roots ({Id, Arn, Name, PolicyTypes: [{Type, Status}]}) for list_roots
   tree              {parent_id: {"ous": [...], "accounts": [...]}} for the *_for_parent paginators
   effective         {policy_type: {account_id: policy document or JSON string}} for describe_effective_policy
+                    (a string "__raise__<Code>" makes the call raise a ClientError with that code)
   findings          list of Access Analyzer findings returned by validate_policy
   bedrock_response_file   text file streamed back by bedrock-runtime converse_stream
   sns_capture_file        file to which sns publish appends every call as a JSON line
@@ -261,6 +262,9 @@ class _Organizations(_BaseClient):
                 "DescribeEffectivePolicy",
             )
         content = policies[target_id]
+        if isinstance(content, str) and content.startswith("__raise__"):
+            code = content[len("__raise__"):]
+            raise _error(code, f"{code} raised by the stub scenario", "DescribeEffectivePolicy")
         if not isinstance(content, str):
             content = json.dumps(content)
         return {
