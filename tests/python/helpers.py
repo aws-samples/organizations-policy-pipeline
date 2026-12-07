@@ -12,6 +12,10 @@ import shutil
 import subprocess
 import sys
 
+# Some tests import the shipped modules in-process. Do not leave __pycache__ under source/,
+# because s3.tf packages that folder into source.zip.
+sys.dont_write_bytecode = True
+
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(TESTS_DIR, "..", ".."))
 STUBS_DIR = os.path.join(TESTS_DIR, "stubs")
