@@ -20,10 +20,9 @@ locals {
     "${local.org_arn_prefix}:policy/${local.org_id}/resource_control_policy/*"
   ]
   org_account_arns = ["${local.org_arn_prefix}:account/${local.org_id}/*"]
-  org_target_arns = concat([
-    "${local.org_arn_prefix}:root/${local.org_id}/*",
-    "${local.org_arn_prefix}:ou/${local.org_id}/*"
-  ], local.org_account_arns)
+  org_root_arns    = ["${local.org_arn_prefix}:root/${local.org_id}/*"]
+  org_ou_arns      = ["${local.org_arn_prefix}:ou/${local.org_id}/*"]
+  org_target_arns  = concat(local.org_root_arns, local.org_ou_arns, local.org_account_arns)
 
   # CloudWatch Logs groups configured in the CodeBuild projects (logs_config)
   logs_arn_prefix = "arn:aws:logs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:log-group"

@@ -63,7 +63,14 @@ Thumbs.db
 # Generated files
 scps.json
 rcps.json
+declarative.json
 tf.log
 scps.log
+report.txt
+summary.txt
+# Golden files produced once by tests/python/golden/regenerate_from_history.sh are tracked
+!tests/python/golden/expected/scps.json
+!tests/python/golden/expected/rcps.json
 
 .agents
+.worktrees/

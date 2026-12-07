@@ -3,7 +3,7 @@
         "SID": "example-account",
         "Target": {
             "Type": "Account",
-            "ID": "app-dev:0123456789012"
+            "ID": "app-dev:012345678901"
         },
         "Guardrails": [
             "iam-access-analyzer-enabled",

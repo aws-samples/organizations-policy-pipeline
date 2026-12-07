@@ -80,7 +80,7 @@ resource "aws_iam_role_policy" "codepipeline_policy" {
         Action = var.provider_type != "CodeCommit" ? [
           "codeconnections:UseConnection",
           "codestar-connections:UseConnection"
-        ] : [
+          ] : [
           "codecommit:GetBranch",
           "codecommit:GetCommit",
           "codecommit:UploadArchive",
@@ -170,6 +170,22 @@ resource "aws_iam_role_policy" "codebuild_policy_plan" {
           "Organizations:ListTagsForResource"
         ]
         Resource = concat(local.org_policy_arns, local.org_account_arns)
+      },
+      {
+        # Target.Type validation (fix d): the policy processors check that every Account target exists
+        Effect = "Allow"
+        Action = [
+          "Organizations:DescribeAccount"
+        ]
+        Resource = local.org_account_arns
+      },
+      {
+        # Target.Type validation (fix d): the policy processors check that every OU target exists
+        Effect = "Allow"
+        Action = [
+          "Organizations:DescribeOrganizationalUnit"
+        ]
+        Resource = local.org_ou_arns
       }
     ], local.bedrock_statements)
   })
@@ -177,8 +193,9 @@ resource "aws_iam_role_policy" "codebuild_policy_plan" {
 
 # Actions without resource-level permissions are kept in a separate policy, so the
 # resource-scoped policy above has no statement with Resource "*".
+# Resource types per action: https://docs.aws.amazon.com/service-authorization/latest/reference/list_organizations.html
 resource "aws_iam_role_policy" "codebuild_policy_plan_unscoped" {
-  # checkov:skip=CKV_AWS_355:access-analyzer:CheckNoNewAccess, access-analyzer:ValidatePolicy and organizations:ListAccounts do not support resource-level permissions, so Resource must be "*"
+  # checkov:skip=CKV_AWS_355:access-analyzer:CheckNoNewAccess, access-analyzer:ValidatePolicy, organizations:ListAccounts and organizations:ListRoots do not support resource-level permissions, so Resource must be "*"
   name = "${var.project_name}-codebuild-policy-plan-unscoped"
   role = aws_iam_role.codebuild_role_plan.id
 
@@ -190,7 +207,8 @@ resource "aws_iam_role_policy" "codebuild_policy_plan_unscoped" {
         Action = [
           "access-analyzer:CheckNoNewAccess",
           "access-analyzer:ValidatePolicy",
-          "Organizations:ListAccounts"
+          "Organizations:ListAccounts",
+          "Organizations:ListRoots"
         ]
         Resource = "*"
       }

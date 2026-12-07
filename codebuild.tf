@@ -44,11 +44,16 @@ resource "aws_codebuild_project" "validation" {
 
   source {
     type = "CODEPIPELINE"
+    # The buildspec runs in bash with pipefail, so a failing command on the left side of a pipe
+    # (for example "terraform plan | tee tf.log") fails the build instead of returning tee's exit code.
+    # Buildspec version 0.2 runs every command of the build in the same shell instance:
+    # https://docs.aws.amazon.com/codebuild/latest/userguide/build-spec-ref.html
     buildspec = jsonencode({
       version = "0.2"
       phases = {
         install = {
           commands = [
+            "set -o pipefail",
             "echo  '[INFO] [INSTALL] Installing dependencies'",
             # Terraform is downloaded from the official HashiCorp release site, because it is not available in the
             # CodeBuild image. The download is verified before use: the SHA256SUMS signature must match the HashiCorp
@@ -73,27 +78,25 @@ resource "aws_codebuild_project" "validation" {
         }
         build = {
           commands = var.enable_bedrock ? [
+            "set -o pipefail",
             "echo '[INFO] Starting build phase'",
             "cd terraform/",
-            "chmod +x ../scp-policy-processor/main.py",
-            "python3 ../scp-policy-processor/main.py",
-            "chmod +x ../rcp-policy-processor/main.py",
-            "python3 ../rcp-policy-processor/main.py",
+            "python3 ../policy-processor/main.py --type scp",
+            "python3 ../policy-processor/main.py --type rcp",
             "terraform init -backend-config='bucket=${aws_s3_bucket.tfstate.id}' -backend-config='key=${var.project_name}.tfstate' -backend-config='region=${data.aws_region.current.region}'",
             "terraform plan | tee tf.log",
             "python3 ../bedrock-prompt/prompt.py",
             "SUMMARY=$(cat summary.txt)",
             "export SUMMARY"
             ] : [
+            "set -o pipefail",
             "echo '[INFO] Starting build phase'",
             "cd terraform/",
-            "chmod +x ../scp-policy-processor/main.py",
-            "python3 ../scp-policy-processor/main.py",
-            "chmod +x ../rcp-policy-processor/main.py",
-            "python3 ../rcp-policy-processor/main.py",
+            "python3 ../policy-processor/main.py --type scp",
+            "python3 ../policy-processor/main.py --type rcp",
             "terraform init -backend-config='bucket=${aws_s3_bucket.tfstate.id}' -backend-config='key=${var.project_name}.tfstate' -backend-config='region=${data.aws_region.current.region}'",
             "terraform plan | tee tf.log",
-            "SUMMARY=$(echo 'You have new SCP/RCP changes to approve. See ValidationPlan logs for more details.')",
+            "SUMMARY=$(echo 'You have new AWS Organizations policy changes to approve. See Validation-Plan logs for more details.')",
             "export SUMMARY"
           ]
         }
@@ -105,7 +108,8 @@ resource "aws_codebuild_project" "validation" {
         ]
       }
       env = {
-        exported-variables = [
+        shell = "bash"
+        "exported-variables" = [
           "SUMMARY"
         ]
       }
@@ -144,11 +148,14 @@ resource "aws_codebuild_project" "apply" {
 
   source {
     type = "CODEPIPELINE"
+    # Same shell settings as the validation project: bash with pipefail, so the piped checksum
+    # verification in the install phase fails the build when a command on the left of a pipe fails.
     buildspec = jsonencode({
       version = "0.2"
       phases = {
         install = {
           commands = [
+            "set -o pipefail",
             "echo  '[INFO] [INSTALL] Installing dependencies'",
             # Terraform is downloaded from the official HashiCorp release site, because it is not available in the
             # CodeBuild image. The download is verified before use: the SHA256SUMS signature must match the HashiCorp
@@ -168,6 +175,7 @@ resource "aws_codebuild_project" "apply" {
         }
         build = {
           commands = [
+            "set -o pipefail",
             "echo '[INFO] Starting build phase'",
             "cd source/terraform",
             "terraform init -backend-config='bucket=${aws_s3_bucket.tfstate.id}' -backend-config='key=${var.project_name}.tfstate' -backend-config='region=${data.aws_region.current.region}'",
@@ -179,6 +187,9 @@ resource "aws_codebuild_project" "apply" {
         files = [
           "**/*"
         ]
+      }
+      env = {
+        shell = "bash"
       }
     })
   }
