@@ -18,6 +18,8 @@ any of these keys (every key is optional):
                     (a string "__raise__<Code>" makes the call raise a ClientError with that code)
   findings          list of Access Analyzer findings returned by validate_policy
   bedrock_response_file   text file streamed back by bedrock-runtime converse_stream
+  bedrock_sequence        list of {"text": ..., "stop_reason": ...} returned by successive converse_stream
+                          calls (needs bedrock_counter_file, a path used to count the calls)
   prompt_capture_file     file to which converse_stream writes the text of the request messages
   sns_capture_file        file to which sns publish appends every call as a JSON line
 
@@ -301,11 +303,25 @@ class _BedrockRuntime(_BaseClient):
                 for message in kwargs.get("messages", []):
                     for block in message.get("content", []):
                         handle.write(block.get("text", ""))
-        path = self._scenario.get("bedrock_response_file")
-        if not path:
-            raise ValueError("boto3 stub: the scenario has no bedrock_response_file")
-        with open(path, "r", encoding="utf-8") as handle:
-            text = handle.read()
+        stop_reason = "end_turn"
+        sequence = self._scenario.get("bedrock_sequence")
+        if sequence:
+            counter = self._scenario["bedrock_counter_file"]
+            calls = 0
+            if os.path.exists(counter):
+                with open(counter, "r", encoding="utf-8") as handle:
+                    calls = int(handle.read() or 0)
+            with open(counter, "w", encoding="utf-8") as handle:
+                handle.write(str(calls + 1))
+            step = sequence[min(calls, len(sequence) - 1)]
+            text = step.get("text", "")
+            stop_reason = step.get("stop_reason", "end_turn")
+        else:
+            path = self._scenario.get("bedrock_response_file")
+            if not path:
+                raise ValueError("boto3 stub: the scenario has no bedrock_response_file")
+            with open(path, "r", encoding="utf-8") as handle:
+                text = handle.read()
         chunk_size = 200
         events = [
             {
@@ -316,7 +332,7 @@ class _BedrockRuntime(_BaseClient):
             }
             for index in range(0, len(text), chunk_size)
         ]
-        events.append({"messageStop": {"stopReason": "end_turn"}})
+        events.append({"messageStop": {"stopReason": stop_reason}})
         return {"stream": events}
 
 

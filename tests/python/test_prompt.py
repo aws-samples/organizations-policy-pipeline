@@ -59,6 +59,7 @@ class PromptTest(unittest.TestCase):
         self.response_path = os.path.join(self.layout, "bedrock_response.txt")
         self.sns_capture = os.path.join(self.layout, "sns.jsonl")
         self.prompt_capture = os.path.join(self.layout, "prompt.txt")
+        self.call_log = os.path.join(self.layout, "calls.jsonl")
         self.assertGreater(len(OVERSIZE_SUMMARY), 1300)
         self.assertLess(len(OVERSIZE_SUMMARY), 1500)
         self.assertGreater(len(DETAILED_REPORT), 5000)
@@ -73,7 +74,7 @@ class PromptTest(unittest.TestCase):
         with open(self.path(name), "r", encoding="utf-8") as handle:
             return handle.read()
 
-    def run_prompt(self, response, language="English", topic_arn=TOPIC_ARN):
+    def run_prompt(self, response, language="English", topic_arn=TOPIC_ARN, sequence=None):
         with open(self.response_path, "w", encoding="utf-8") as handle:
             handle.write(response)
         scenario = {
@@ -81,12 +82,16 @@ class PromptTest(unittest.TestCase):
             "sns_capture_file": self.sns_capture,
             "prompt_capture_file": self.prompt_capture,
         }
+        if sequence is not None:
+            scenario["bedrock_sequence"] = sequence
+            scenario["bedrock_counter_file"] = os.path.join(self.layout, "bedrock_calls.txt")
         env = {
             "SUMMARY_LANGUAGE": language,
             "INFERENCE_PROFILE": INFERENCE_PROFILE,
             "CODEBUILD_INITIATOR": "codepipeline/org-policies",
             "CODEBUILD_BUILD_ID": "org-policies-validation:0000",
             "CODEBUILD_RESOLVED_SOURCE_VERSION": "183d57f",
+            "AWS_STUB_CALL_LOG": self.call_log,
         }
         if topic_arn is None:
             env["REPORT_TOPIC_ARN"] = ""
@@ -168,6 +173,42 @@ class PromptTest(unittest.TestCase):
         self.assertIn(OVERSIZE_SUMMARY_LINE, output)
         self.assertFalse(os.path.exists(self.path("summary.txt")))
         self.assertFalse(os.path.exists(self.sns_capture))
+
+    def converse_calls(self):
+        with open(self.call_log, "r", encoding="utf-8") as handle:
+            calls = [json.loads(line) for line in handle if line.strip()]
+        return [c["kwargs"] for c in calls if c["operation"] == "ConverseStream"]
+
+    def test_max_tokens_with_empty_response_retries_without_thinking(self):
+        sequence = [
+            {"text": "", "stop_reason": "max_tokens"},
+            {"text": tagged_response(), "stop_reason": "end_turn"},
+        ]
+        code, output = self.run_prompt("", sequence=sequence)
+        self.assertEqual(code, 0, output)
+        calls = self.converse_calls()
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0]["inferenceConfig"]["maxTokens"], 32000)
+        self.assertNotIn("additionalModelRequestFields", calls[0])
+        self.assertEqual(
+            calls[1]["additionalModelRequestFields"], {"thinking": {"type": "disabled"}}
+        )
+        self.assertIn("retrying once with thinking disabled", output)
+        self.assertLessEqual(len(self.read("summary.txt")), 1000)
+        self.assertEqual(len(self.published_messages()), 1)
+
+    def test_max_tokens_twice_fails_after_one_retry(self):
+        sequence = [{"text": "", "stop_reason": "max_tokens"}]
+        code, output = self.run_prompt("", sequence=sequence)
+        self.assertEqual(code, 1, output)
+        self.assertEqual(len(self.converse_calls()), 2)
+        self.assertIn("no <approval_summary> section", output)
+        self.assertFalse(os.path.exists(self.path("summary.txt")))
+
+    def test_complete_response_makes_a_single_call(self):
+        code, output = self.run_prompt(tagged_response())
+        self.assertEqual(code, 0, output)
+        self.assertEqual(len(self.converse_calls()), 1)
 
     def test_prompt_mentions_the_new_log_and_the_simulation_caveat(self):
         code, output = self.run_prompt(tagged_response(), language="Spanish")

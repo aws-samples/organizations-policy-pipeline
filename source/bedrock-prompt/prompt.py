@@ -19,9 +19,12 @@ except json.JSONDecodeError:
 # from var.bedrock_summary_language.
 summary_language = os.getenv("SUMMARY_LANGUAGE", "English")
 
-# Newer Claude models (Sonnet 5, Opus 5 and later) think by default, and maxTokens
-# caps thinking + answer together. Keep headroom so the summary isn't cut off.
-MAX_TOKENS = 16000
+# maxTokens caps reasoning (thinking) and answer together. Models that think by default
+# (Sonnet 5, Opus 5 and later) spend more reasoning tokens on a large plan, and the answer
+# is two sections (summary and detailed report). With 16000 a large plan ended with
+# stopReason max_tokens and no answer text at all. 32000 is within the output limit of the
+# Claude models this pipeline supports.
+MAX_TOKENS = 32000
 
 # AWS recommends a read timeout of at least 60 minutes for Claude inference calls
 # (the botocore default is 60 seconds, which long thinking can exceed).
@@ -65,7 +68,7 @@ def concatenate_logs():
     return concatenated_logs
 
 
-def query_bedrock(prompt):
+def query_bedrock(prompt, disable_thinking=False):
     bedrock = boto3.client(
         service_name="bedrock-runtime",
         config=Config(read_timeout=READ_TIMEOUT_SECONDS),
@@ -74,11 +77,15 @@ def query_bedrock(prompt):
     # Sampling parameters (temperature, top_p, top_k) are intentionally omitted:
     # Claude Opus 4.7 and newer models reject them with
     # "ValidationException: `temperature` is deprecated for this model."
-    response = bedrock.converse_stream(
-        modelId=model_id,
-        messages=[{"role": "user", "content": [{"text": prompt}]}],
-        inferenceConfig={"maxTokens": MAX_TOKENS},
-    )
+    request = {
+        "modelId": model_id,
+        "messages": [{"role": "user", "content": [{"text": prompt}]}],
+        "inferenceConfig": {"maxTokens": MAX_TOKENS},
+    }
+    if disable_thinking:
+        # Retry path only: a summary needs no reasoning, so give the whole budget to the answer.
+        request["additionalModelRequestFields"] = {"thinking": {"type": "disabled"}}
+    response = bedrock.converse_stream(**request)
     full_response = ""
     stop_reason = None
     for event in response["stream"]:
@@ -91,7 +98,14 @@ def query_bedrock(prompt):
         print(
             f"Warning: model stopped with reason '{stop_reason}'. The summary may be incomplete."
         )
-    return full_response
+    return full_response, stop_reason
+
+
+def has_sections(text):
+    return all(
+        re.search(rf"<{tag}>(.*?)</{tag}>", text, re.DOTALL)
+        for tag in ("approval_summary", "detailed_report")
+    )
 
 
 def parse_sections(text):
@@ -164,7 +178,12 @@ def main():
     prompt += "\n</Pipeline Logs>"
     # The logs are in English and can be long, so repeat the language after them.
     prompt += f"\n\nWrite your entire response in {summary_language}."
-    response = query_bedrock(prompt)
+    response, stop_reason = query_bedrock(prompt)
+    if stop_reason == "max_tokens" and not has_sections(response):
+        # The budget ran out before both sections were written, typically because
+        # reasoning used it. Retry once with reasoning disabled.
+        print("Warning: retrying once with thinking disabled.")
+        response, stop_reason = query_bedrock(prompt, disable_thinking=True)
     approval, detailed = parse_sections(response)
     summary = cap_summary(approval, APPROVAL_MAX_CHARACTERS)
     if len(summary) < len(approval):
