@@ -76,9 +76,26 @@ The logs below are produced by the Validation-Plan stage, in this order:
 Your answer must contain EXACTLY two tagged sections and nothing outside them.
 
 Section 1: <approval_summary> ... </approval_summary>
-- At most 900 characters in total, including headings. This text is shown in the CodePipeline approval screen
-- Bullet points only, no greeting, no Markdown tables
-- Cover: what changes, which policy types and targets are affected (policy names and account, OU or root IDs), and the key risk
+- At most 950 characters in total, including headings. This text is shown in the CodePipeline approval screen
+- Markdown format
+- Don't mention the unchanged
+- Format:
+    ## SUMMARY
+    - What is changing?
+    - Which policy types are affected? 
+    - What is the scope of impact?
+
+    ## TECHNICAL DETAILS
+    [For each modified policy only]
+    - Policy Name: [name]
+    - Change Type: [New/Modified/Deleted]
+    - Target Scope: [OU/Account/Environment/Tags]
+    - Key Changes:
+    * [Specific permission/action changes]
+    * [Impact description]
+
+    ## INSIGHTS
+    - Key Considerations: [List security implications]
 
 Section 2: <detailed_report> ... </detailed_report>
 - Plain text for an email. No Markdown, no HTML
@@ -86,18 +103,19 @@ Section 2: <detailed_report> ... </detailed_report>
 - Section titles in upper case, underlined with a line of '=' characters of the same length
 - Sub-headings underlined with a line of '-' characters of the same length
 - Use these sections, in this order:
-  OVERVIEW
-  CHANGES BY POLICY TYPE (one sub-heading per type present in the logs: SCP, RCP and each declarative service, with policy name, change type New/Modified/Deleted, target scope and key changes)
-  AFFECTED TARGETS (account, OU and root IDs)
-  EFFECTIVE POLICY PREVIEW (current effective policy versus simulated effective policy per declarative service, with the caveat that the simulation covers pipeline-managed policies only)
-  ACCESS ANALYZER FINDINGS
+  SUMMARY
+    - What is changing?
+    - Which policy types are affected? 
+    - What is the scope of impact?
+  CHANGES BY POLICY TYPE (one sub-heading per type present in the logs: SCP, RCP and each declarative service, with policy name, change type New/Modified/Deleted, target scope and key changes, possible impact)
   RISKS AND RECOMMENDATIONS (security and compliance implications)
   HOW TO REVIEW (point to the approval request email for the review link and to the Validation-Plan build logs for the full output)
 
 <Additional Instructions>
 - Highlight critical changes
+- Only mention the changed policies. For unchanged resources / policies
 - Include affected account, OU and root IDs
-- Note any compliance implications
-- Write both sections in {{SUMMARY_LANGUAGE}}, including section headings and labels. Do not translate policy names, account, OU and root IDs, AWS service names, policy keys or IAM actions
+- Note any security or compliance implications
+- Write both sections in {{SUMMARY_LANGUAGE}}, including section headings and labels. Do not translate policy names, account, OU and root IDs, AWS service names, policy keys, IAM actions or any other technical term
 
 <Pipeline Logs>
